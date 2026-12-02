@@ -45,6 +45,20 @@ local prepareSchema = function(db)
   )
 end
 
+local function enableWAL(db)
+  local mode
+  local result = db:execute("PRAGMA journal_mode = WAL", function(_, _, values)
+    mode = values[1]
+    return 0
+  end)
+
+  if result ~= hs.sqlite3.OK then
+    log.w("failed to enable WAL: " .. db:errmsg())
+  elseif mode ~= "wal" then
+    log.w("failed to enable WAL: journal mode is " .. tostring(mode))
+  end
+end
+
 local function insertSample(app, title, time, meta)
   local statement = "INSERT INTO log VALUES('"
     .. sanitize(app)
@@ -90,6 +104,7 @@ module.start = function()
   end
 
   prepareSchema(cache.db)
+  enableWAL(cache.db)
 
   cache.watcherSleep = hs.watchable.watch("status.sleepEvent", module.sleepWatcher)
 
